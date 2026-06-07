@@ -8,11 +8,31 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-echo "==> Python venv"
-PY="$(command -v python3.12 || command -v python3)"
-[ -d .venv ] || "$PY" -m venv .venv
-.venv/bin/python -m pip install -q -U pip
-.venv/bin/python -m pip install -q -r requirements.txt
+echo "==> Python venv + deps (target: 3.12)"
+if command -v uv >/dev/null 2>&1; then
+  # uv is the robust path: pins 3.12 and needs no ensurepip (some 3.12 builds ship it broken).
+  [ -d .venv ] || uv venv .venv --python 3.12 || uv venv .venv
+  uv pip install -p .venv/bin/python -q -r requirements.txt
+else
+  if [ ! -d .venv ]; then
+    # Pick a Python whose venv actually yields a working pip. A few 3.12 standalone builds
+    # have a broken ensurepip, so probe and fall through instead of failing on the first.
+    PY=""
+    for cand in python3.12 python3.11 python3.13 python3; do
+      c="$(command -v "$cand" 2>/dev/null || true)"
+      [ -n "$c" ] || continue
+      rm -rf .venv_probe
+      if "$c" -m venv .venv_probe >/dev/null 2>&1 && [ -x .venv_probe/bin/pip ]; then
+        PY="$c"; rm -rf .venv_probe; break
+      fi
+      rm -rf .venv_probe
+    done
+    [ -n "$PY" ] || { echo "No Python with a working venv+pip found. Install uv (https://docs.astral.sh/uv) or Python 3.11/3.12."; exit 1; }
+    "$PY" -m venv .venv
+  fi
+  .venv/bin/python -m pip install -q -U pip
+  .venv/bin/python -m pip install -q -r requirements.txt
+fi
 
 echo "==> .env"
 if [ ! -f .env ]; then
