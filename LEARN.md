@@ -4,27 +4,29 @@ A guide for students and early-career builders. Ask London is a small, real, age
 2,400 lines of Python - and it was built to be read, not just run. This page shows you how to run it
 on your own laptop today, what you can learn from the code, and where to look first.
 
-## Run it in five minutes (any laptop)
+## Run it in five minutes
 
-You do not need NVIDIA hardware. Pick one of three ways:
+It runs on **NVIDIA Nemotron** (served via NIM). The quickest way, on any laptop:
 
 ```bash
 git clone https://github.com/Krishna-kai/AskLondon && cd AskLondon
 ./bootstrap.sh                                    # makes a venv, installs deps, builds an index
+# get a free NVIDIA API key at build.nvidia.com, put NVIDIA_API_KEY=nvapi-... in .env, then:
 .venv/bin/python -m streamlit run chat_app.py     # opens http://localhost:8501
 ```
 
-- **Cloud model (easiest, full experience):** get a free NVIDIA API key from build.nvidia.com, put
-  `NVIDIA_API_KEY=nvapi-...` in `.env`, and run. This is the path we validated on a Mac.
-- **Your own local model (no cloud):** run Ollama or LM Studio, then in `.env` set `LLM_MODE=nim`,
-  `NIM_BASE_URL=http://localhost:11434/v1`, and both `NIM_MODEL` and `SQL_NIM_MODEL` to your model.
-  We validated this with Ollama + Kimi K2.
-- **Nothing at all:** with no key it runs in an offline test mode that proves the pipeline end to end.
+That gives you the full two-lane agent on **cloud NIM** (validated on a Mac). The sovereign target is
+the **NVIDIA DGX Spark**, where the whole stack runs locally - see `DEPLOY_SPARK.md`.
 
-Then run the tests, which also work offline:
+You can also run the tests with no key at all (a deterministic offline mode), which is a great way to
+read what each guarantee protects:
 ```bash
 EMBED_MODE=hash LLM_MODE=test .venv/bin/python tests.py     # 22 checks
 ```
+
+> Footnote, not the headline: the wire protocol is OpenAI-compatible, so the same code can also point
+> at a non-NVIDIA local model (Ollama / LM Studio / MLX). It is a portability fallback - the project
+> is built for NVIDIA. See the README's portability footnote.
 
 ## What you can learn here
 

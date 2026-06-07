@@ -27,36 +27,30 @@ cd AskLondon
 `bootstrap.sh` works offline too (builds a deterministic index with no key). Acceptance check:
 `EMBED_MODE=hash LLM_MODE=test .venv/bin/python tests.py`.
 
-## Where it runs (start today, any machine)
+## Where it runs
 
-NVIDIA-first, not NVIDIA-locked. Every inference call is OpenAI-compatible and routed through
-`config.py`, so the same code runs against any endpoint by editing `.env` - no code change. You do
-not need a DGX Spark to download it and use it today.
+Built for NVIDIA. The agent runs on **NVIDIA Nemotron, served via NIM**, with **NVIDIA NeMo Retriever**
+for the embeddings:
 
-| Your machine | Set in `.env` | What you get | Status |
-|---|---|---|---|
-| **Any laptop + NVIDIA API key** (Mac / Windows / Linux) | `NVIDIA_API_KEY=nvapi-...` | the full two-lane agent on cloud NIM | validated on a Mac, 2026-06-07 |
-| **Any laptop, non-NVIDIA endpoint** (Ollama / LM Studio / MLX) | `LLM_MODE=nim`, `NIM_BASE_URL=http://localhost:11434/v1`, `NIM_MODEL=<model>`, `SQL_NIM_MODEL=<model>`, `EMBED_MODE=hash` | the agent on a non-NVIDIA model, no NVIDIA key | validated with Ollama + Kimi K2 (see note) |
-| **Any machine, no key** | `EMBED_MODE=hash LLM_MODE=test` | offline deterministic demo that proves the pipeline | validated (tests pass) |
-| **NVIDIA DGX Spark** | `NIM_BASE_URL=http://localhost:8000/v1` via `nim_stack.sh` | sovereign, fully local on the box | designed + scripted; box bring-up pending |
+| Run target | Set in `.env` | What you get |
+|---|---|---|
+| **Cloud NIM** (laptop + NVIDIA API key) | `NVIDIA_API_KEY=nvapi-...` | the full two-lane agent on Nemotron (validated 2026-06-07) |
+| **NVIDIA DGX Spark** (sovereign, fully local) | `nim_stack.sh up`, `NIM_BASE_URL=http://localhost:8000/v1` | Nemotron LLM + NeMo Retriever + rerank + safety, co-resident on the box |
 
-Handover in three steps on any laptop:
+On the Spark the whole Nemotron stack stays in the room; only the optional ElevenLabs voice leaves it.
+Full bring-up: [DEPLOY_SPARK.md](DEPLOY_SPARK.md).
+
 ```bash
 git clone https://github.com/Krishna-kai/AskLondon && cd AskLondon
 ./bootstrap.sh                                    # venv + deps + index
-# cloud NIM:   put NVIDIA_API_KEY=nvapi-... in .env            (full experience, today)
-# local model: LLM_MODE=nim + NIM_BASE_URL + NIM_MODEL + SQL_NIM_MODEL at your endpoint
-# or nothing:  it runs offline in test mode, no key needed
+# put NVIDIA_API_KEY=nvapi-... in .env   (free key at build.nvidia.com), then:
 .venv/bin/python -m streamlit run chat_app.py     # http://localhost:8501
 ```
 
-**Validated locally (2026-06-07):** the agent ran on **Ollama + Kimi K2** with no NVIDIA key - the
-retrieval lane returned a correct cited answer, the SQL lane tool-called and computed, and the
-never-invent contract held (it refused to invent a figure when the data was absent). Two notes: set
-both `NIM_MODEL` and `SQL_NIM_MODEL` to your local model (the SQL lane has its own knob), and for a
-100% on-device run pull a local chat model (the Kimi test ran via Ollama's cloud). The bundled health
-data always loads; the economy sources fetch live but fall back to a bundled cache
-(`data/economy_cache.json`) if the London Datastore is down, so an outage does not drop them.
+Data resilience: the bundled health data always loads, and the economy sources fall back to a bundled
+cache (`data/economy_cache.json`) if the London Datastore is down, so a demo never loses sources.
+
+Portability beyond NVIDIA is a footnote, not the headline.[^portability]
 
 The guards make a weaker local model fail safe, not wrong: if it cannot tool-call the SQL lane
 cleanly, the anti-fabrication guard returns "compute unavailable" instead of an invented number.
@@ -114,3 +108,12 @@ JSON. Validated model for both lanes: Nano-9B-v2 (cloud NIM, re-confirmed 2026-0
 
 ## License
 MIT - see [LICENSE](LICENSE).
+
+## Footnotes
+
+[^portability]: NVIDIA is the target, not a lock-in. Because every inference call is OpenAI-compatible
+and routed through `config.py`, the same code also runs (a) **offline** with no key, in a deterministic
+test mode (used by the acceptance tests / CI), and (b) against a **non-NVIDIA local endpoint** such as
+Ollama, LM Studio, or MLX (Mac / Windows / Linux) by setting `LLM_MODE=nim`, `NIM_BASE_URL`,
+`NIM_MODEL`, `SQL_NIM_MODEL`, and `EMBED_MODE=hash`. Both paths are validated, but they are a
+portability fallback - the project is built for NVIDIA Nemotron on the DGX Spark.
