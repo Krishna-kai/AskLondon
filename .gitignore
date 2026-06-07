@@ -1,0 +1,7 @@
+# generated artifacts (rebuilt by `python ingest.py`)
+index/
+__pycache__/
+*.pyc
+.env
+.venv/
+graphify-out/

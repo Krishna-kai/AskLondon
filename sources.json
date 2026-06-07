@@ -1,0 +1,14 @@
+[
+  {
+    "name": "fingertips-le-90366",
+    "file": "fingertips_ind90366.csv",
+    "url": "",
+    "note": "OHID Fingertips indicator 90366 (life expectancy at birth, London boroughs). Empty url = use the bundled CSV in data/. Fill the real download URL to refresh."
+  },
+  {
+    "name": "nomis-claimant-nm1-1",
+    "file": "nomis_nm_1_1.csv",
+    "url": "",
+    "note": "ONS NOMIS NM_1_1 claimant count. The cached fixture is currently empty of values; refetch on connector rebuild."
+  }
+]
