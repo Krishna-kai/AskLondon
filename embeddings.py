@@ -26,7 +26,7 @@ _TOKEN = re.compile(r"[a-z0-9]+")
 def _hash_embed(text: str, dim: int) -> np.ndarray:
     v = np.zeros(dim, dtype=np.float32)
     for tok in _TOKEN.findall(text.lower()):
-        h = int(hashlib.md5(tok.encode()).hexdigest(), 16)
+        h = int(hashlib.md5(tok.encode(), usedforsecurity=False).hexdigest(), 16)
         v[h % dim] += 1.0
     n = float(np.linalg.norm(v))
     return v / n if n else v

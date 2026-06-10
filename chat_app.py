@@ -3,6 +3,8 @@
 Two columns: Voice Chat (left) and Text Chat (right), both powered by the same
 Nemotron agent brain.
 """
+from html import escape
+
 import streamlit as st
 
 import config
@@ -58,6 +60,13 @@ def _sources_expander(srcs, key_prefix=""):
             st.markdown(f"**[{s['sid']}]** {s['content']}")
 
 
+def _voice_turn(role: str, text: str) -> None:
+    cls = "voice-user" if role == "user" else "voice-bot"
+    icon = "🗣️" if role == "user" else "🏙️"
+    st.markdown(f'<div class="voice-turn {cls}">{icon} {escape(text)}</div>',
+                unsafe_allow_html=True)
+
+
 # ── two columns ──────────────────────────────────────────────────────────────
 col_voice, col_text = st.columns(2, gap="large")
 
@@ -73,10 +82,8 @@ with col_voice:
     else:
         # conversation history
         for turn in st.session_state.voice_history:
-            st.markdown(f'<div class="voice-turn voice-user">🗣️ {turn["question"]}</div>',
-                        unsafe_allow_html=True)
-            st.markdown(f'<div class="voice-turn voice-bot">🏙️ {turn["answer"]}</div>',
-                        unsafe_allow_html=True)
+            _voice_turn("user", turn["question"])
+            _voice_turn("bot", turn["answer"])
 
         # mic
         try:
@@ -101,15 +108,13 @@ with col_voice:
                 question = voice.stt(audio_bytes)
 
             if question:
-                st.markdown(f'<div class="voice-turn voice-user">🗣️ {question}</div>',
-                            unsafe_allow_html=True)
+                _voice_turn("user", question)
 
                 with st.spinner("🧠 Thinking..."):
                     out = ask(question, persona)
 
                 answer = out["answer"]
-                st.markdown(f'<div class="voice-turn voice-bot">🏙️ {answer}</div>',
-                            unsafe_allow_html=True)
+                _voice_turn("bot", answer)
 
                 if out.get("sources"):
                     _sources_expander(out["sources"], "v")

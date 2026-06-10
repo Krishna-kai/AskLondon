@@ -57,18 +57,32 @@ class _Deps:
 
 COMPUTE_UNAVAILABLE = "compute unavailable: no SQL query was executed, so no figure was computed."
 # DDL/write keywords forbidden even inside a SELECT (blocks stacked writes like "SELECT 1; DROP ...").
-_FORBIDDEN = ("insert", "update", "delete", "drop", "create", "alter", "attach", "copy")
+_FORBIDDEN = ("insert", "update", "delete", "drop", "create", "alter", "attach", "copy", "install", "load")
+_EXTERNAL_READS = (
+    "read_text", "read_blob", "read_csv", "read_json", "read_parquet",
+    "glob", "parquet_scan", "sqlite_scan", "postgres_scan",
+)
 
 
 def sql_guard(sql: str) -> str | None:
     """Read-only safety gate for the SQL lane. Returns an ERROR string if the query is unsafe, or
     None for a single read-only SELECT/WITH. Pure and side-effect-free, so tests pin the guarantee."""
-    low = sql.strip().lower()
+    stripped = sql.strip()
+    low = stripped.rstrip(";").strip().lower()
     if not low.startswith(("select", "with")):
         return "ERROR: only read-only SELECT/WITH queries are allowed."
+    if ";" in low:
+        return "ERROR: only one SQL statement is allowed."
     if any(k in low for k in _FORBIDDEN):
         return "ERROR: query contains a forbidden write/DDL keyword."
+    if any(f"{fn}(" in low for fn in _EXTERNAL_READS):
+        return "ERROR: query cannot read external files or scan external sources."
     return None
+
+
+def harden_connection(con: duckdb.DuckDBPyConnection) -> None:
+    """Disable DuckDB file/network reads for model-generated SQL."""
+    con.execute("SET enable_external_access=false")
 
 
 def finalize_answer(executed: list, output: str) -> str:
@@ -109,6 +123,7 @@ def _agent_for(schema: str) -> Agent:
 def answer(question: str) -> str:
     con = duckdb.connect(config.FACTS_DB, read_only=True)
     try:
+        harden_connection(con)
         agent = _agent_for(sql_db.schema_text(config.FACTS_DB))
         deps = _Deps(con=con)
         out = agent.run_sync(question, deps=deps).output.strip()

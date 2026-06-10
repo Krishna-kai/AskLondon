@@ -100,6 +100,10 @@ def main() -> int:
     check("sql_guard blocks stacked write",
           sql_lane.sql_guard("SELECT 1; DROP TABLE facts") is not None,
           "a DROP stacked after a SELECT must be rejected")
+    check("sql_guard blocks external file reads",
+          sql_lane.sql_guard("SELECT * FROM read_text('README.md')") is not None)
+    check("sql_guard blocks external globs",
+          sql_lane.sql_guard("WITH x AS (SELECT * FROM glob('*.py')) SELECT count(*) FROM x") is not None)
 
     # 7. GUARANTEE - anti-fabrication: no figure escapes unless a real SELECT ran (never-invent, in code)
     check("guard refuses ungrounded prose",
@@ -123,8 +127,15 @@ def main() -> int:
     nrows = sql_db.build_facts_db(facts, dbp)
     check("sql_db builds facts table", nrows > 0, f"{nrows} rows")
     con = duckdb.connect(dbp, read_only=True)
+    sql_lane.harden_connection(con)
+    try:
+        con.execute("SELECT count(*) FROM read_text('README.md')").fetchone()
+        external_blocked = False
+    except duckdb.PermissionException:
+        external_blocked = True
     boro = con.execute("SELECT count(DISTINCT borough) FROM facts WHERE value IS NOT NULL").fetchone()[0]
     con.close()
+    check("DuckDB blocks external file access", external_blocked)
     check("sql_db aggregate computes", boro >= 20, f"{boro} boroughs with numeric values")
 
     n = len(_FAILS)
