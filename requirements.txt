@@ -8,7 +8,7 @@ numpy==2.4.6                      # vector store maths
 streamlit==1.58.0                 # chat UI
 duckdb==1.5.3                     # SQL lane (exact aggregates)
 pydantic-ai-slim[openai]==1.106.0 # SQL lane agent (text-to-SQL over Nemotron)
-elevenlabs==2.51.0                # voice STT/TTS (live when the key is set)
+elevenlabs==2.52.0                # voice STT/TTS (live when the key is set)
 audio-recorder-streamlit==0.0.10  # push-to-talk mic widget in chat_app.py voice column
 
 # optional / Spark:
